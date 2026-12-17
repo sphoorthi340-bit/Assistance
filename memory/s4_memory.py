@@ -12,6 +12,7 @@ It tracks structured, schema-defined state that the vector store cannot represen
 """
 
 import json
+import tempfile
 import os
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone, timedelta
@@ -131,6 +132,27 @@ class S4MemoryManager:
         self._ensure_dirs()
         logger.info("S4MemoryManager initialized at %s", base_dir)
 
+    @staticmethod
+    def _write_json(path: str, data: dict):
+        """Replace complete JSON atomically; failed writes preserve the last file.
+
+        This protects against truncation, not concurrent read-modify-write races.
+        """
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                             dir=os.path.dirname(path),
+                                             prefix=".jarvis-", suffix=".tmp",
+                                             delete=False) as handle:
+                temporary = handle.name
+                json.dump(data, handle, indent=2, ensure_ascii=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary and os.path.exists(temporary):
+                os.unlink(temporary)
+
     def _ensure_dirs(self):
         """Create directory structure if it doesn't exist."""
         for d in [self._daily_dir, self._weekly_dir, self._archive_dir,
@@ -189,8 +211,7 @@ class S4MemoryManager:
         """Persist a DailyLog to disk."""
         path = self._daily_path(log.date)
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(asdict(log), f, indent=2, ensure_ascii=False)
+            self._write_json(path, asdict(log))
         except Exception as e:
             logger.error("Failed to save daily log: %s", e)
 
@@ -322,8 +343,7 @@ class S4MemoryManager:
     def save_weekly_state(self, state: WeeklyState):
         """Persist current weekly state."""
         try:
-            with open(self._weekly_path(), "w", encoding="utf-8") as f:
-                json.dump(asdict(state), f, indent=2, ensure_ascii=False)
+            self._write_json(self._weekly_path(), asdict(state))
         except Exception as e:
             logger.error("Failed to save weekly state: %s", e)
 
@@ -361,11 +381,11 @@ class S4MemoryManager:
         archive_name = f"week_{state.year}_W{state.week_number:02d}.json"
         archive_path = os.path.join(self._archive_dir, archive_name)
         try:
-            with open(archive_path, "w", encoding="utf-8") as f:
-                json.dump(asdict(state), f, indent=2, ensure_ascii=False)
+            self._write_json(archive_path, asdict(state))
             logger.info("Archived week to %s", archive_path)
         except Exception as e:
             logger.error("Failed to archive week: %s", e)
+            raise  # Never reset a week that was not archived.
 
         # Reset current_week.json for next week
         now = datetime.now() + timedelta(days=1)
@@ -399,8 +419,7 @@ class S4MemoryManager:
     def _save_profile(self, filename: str, data: dict):
         path = os.path.join(self._profile_dir, filename)
         try:
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+            self._write_json(path, data)
         except Exception as e:
             logger.error("Failed to save profile %s: %s", filename, e)
 
