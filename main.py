@@ -387,7 +387,7 @@ def initialize_system():
             ms_roadmap=ms_roadmap,
             focus_guard=focus_guard
         )
-        console.print(" [green]✓[/green] [dim](Port 8080)[/dim]")
+        console.print(" [green]✓[/green] [dim](http://127.0.0.1:8765)[/dim]")
         
     except Exception as e:
         console.print(f" [red]✗[/red] {e}")

@@ -1,0 +1,43 @@
+# Assistance / Jarvis foundation review
+
+Baseline: main `6b55ca7`. Review reconstructed from source and current GitHub state on 2026-12-17. No earlier audit document was present in the supplied workspace. Respect AGENTS.md: stabilize S4, reuse components, no System 5 or extra orchestration layers.
+
+## Existing implementation
+
+- Terminal: `main.py` owns initialization, chat, slash commands and shutdown. Its size and broad startup exception blocks couple otherwise independent capabilities.
+- Reasoning: `s4_classifier`, `s4_roles`, `s4_dispatcher` select existing local model roles. The legacy `model_router`, `provider_manager`, `cloud_llm` support local and three cloud providers. These are separate paths, not one verified provider abstraction. Single-model mode already exists.
+- Persistence: SQLite stores conversations, state, action logs and provider usage. Chroma provides embeddings/retrieval for memories and knowledge. S4 daily/weekly/profile JSON adds a third persistence mechanism.
+- Actions: registered Python handlers cover local goals, habits, projects and memory. Intent extraction, confidence, risk, previews and safe mode exist. This is not permissioned OS automation. A direct executor call bypasses router approval checks; additional sensitive tools must not be registered before that boundary is redesigned.
+- Workflows: APScheduler, notification queue, daily/weekly review, focus sessions and research helpers exist. Live workflow success depends on local model services and initialized managers.
+- Knowledge: explicit PDF/Markdown/text ingestion, chunking, Chroma collections and retrieval exist. Markdown support is not vault synchronization. There is no implemented Obsidian watcher, writeback or account connection.
+- Interface: existing read-only dashboard shows academics, roadmap, focus and daily/weekly stats. This change serves it on one loopback origin, restricts Host/Origin, removes wildcard CORS, returns proper errors, and prevents note/exam descriptions being rendered as HTML.
+
+## Findings and practical order
+
+1. **Local access boundary (addressed in this branch):** prior API bound all interfaces, wildcard CORS, always returned 200 and exposed exception details. Now loopback only, fixed asset allowlist, no-store responses and generic errors. No authenticated remote dashboard is claimed.
+2. **Boot reliability:** fresh runtime import of `main` failed at missing `rich`; requirements are unpinned. Eager Chroma/embedding imports precede degraded-mode handling. Reproduce in a disposable venv before claiming startup stability. Do not download model weights silently. Dashboard bind failure currently shares the fatal S4 initialization block.
+3. **Cloud privacy and cost:** tracked YAML enables local-only mode, but hardcoded mode defaults differ. Offline filtering occurs in provider selection, while direct health/availability paths need matching guards. Anthropic health check currently generates a token. Remove paid health probes and enforce mode at the cloud execution boundary before allowing cloud tests. Sensitive detection is keyword-based, not a privacy guarantee; retrieved history/notes also need policy treatment.
+4. **Memory durability:** JSON writes truncate in place and load errors degrade to empty state. Add atomic replacement and fault tests, then serialized read-modify-write if multiple writers are retained. Clarify which store owns each fact before building synchronization. Do not modify tracked personal profile data during tests.
+5. **Action correctness:** validate confidence and parameters, enforce enabled/safe mode on every execution entry point, return real execution failure to the CLI, and test undo. External side effects need explicit scopes, preview and confirmation at execution time.
+6. **Retrieval:** chunk size is a word heuristic; oversized paragraphs can exceed it. Add bounded chunks, source provenance, deterministic re-ingestion and deletion tests before vault indexing.
+7. **Dependencies:** unpinned SDKs, heavy embedding stack and older Gemini SDK complicate reproducibility. Produce a clean install and dependency audit before choosing compatible bounds; do not claim an audit from these HTTP tests.
+
+## Roadmap with review gates
+
+- **Foundation:** model-free CI, secure existing dashboard, local/offline policy tests, durable persistence and bounded ingestion. Then verify clean boot with models absent and present, daily review and weekly planning with deterministic fixtures.
+- **Provider consolidation:** keep current S4 entry point; map current clients and fallback behavior. Review which path becomes authoritative before removing legacy code. Keep cloud disabled by default until per-request consent and context classification are defined. No live paid requests in this programme.
+- **Second brain:** start with explicit read-only import of a user-selected Markdown folder through the current ingestion pipeline. Preserve vault-relative provenance and content hashes; exclude hidden files, secrets, attachments and symlinks by default. Decide deletion/reindex semantics and approved folders before implementing sync. No vault access has been enabled.
+- **Local automation:** expand existing registry only after execution-time permission checks and tests. Start with dry-run, reversible local tasks. Shell execution, messaging, credentials and personal account access remain gated by explicit user approval.
+- **Dashboard:** improve current screen's status/error states and accessibility; use the same API. Remote access/authentication, voice and new UI frameworks are deferred.
+
+## Decisions for owner review
+
+- Authoritative routing path and default model/provider; no assumption about available hardware or VRAM.
+- Authoritative memory store, retention and treatment of already tracked profile files (public repository). No history rewriting authorized.
+- Whether any cloud provider may receive personal history and retrieved notes, and under which explicit consent policy.
+- Future Obsidian import folders and conflict/deletion policy; read-only import first is proposed.
+- Whether remote dashboard access is necessary; it needs authentication design before exposure.
+
+## Evidence limits
+
+The new deterministic tests exercise real local HTTP behavior with fixture managers. Full CLI boot, embeddings, local inference, paid providers, live research, end-to-end daily/weekly workflows and personal data recovery have not passed by implication. Run them separately in an isolated environment and record the exact outcome.

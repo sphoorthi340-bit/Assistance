@@ -61,7 +61,7 @@ S4 features dynamic interaction patterns based on intent complexity:
 - **MS Roadmap Manager**: Dedicated subsystem for tracking MS Fall 2028 prep, GRE/TOEFL scores, university shortlists, and research publications.
 
 ### Web Dashboard
-- Lightweight background API server running on port `8080`.
+- Lightweight background API server running on port `8765`.
 - Feeds live data to a web dashboard for visualizing Academic Progress, Focus Sessions, and the MS Abroad Roadmap.
 
 ### Advanced Fallback & VRAM Protection
@@ -167,7 +167,7 @@ python main.py
 Jarvis will automatically:
 1. Run database migrations
 2. Validate all providers and S4 model aliases
-3. Start the Dashboard API server (Port 8080)
+3. Start the Dashboard API server (loopback port 8765)
 4. Launch the interactive terminal interface
 
 ---
@@ -201,3 +201,16 @@ Jarvis will automatically:
 ## License
 
 Private project — not licensed for public distribution.
+
+## Stabilization and verification
+
+Open the existing dashboard at `http://127.0.0.1:8765/` after starting Jarvis. The UI and API share this origin. Opening `frontend/index.html` as a file is no longer supported. The dashboard is read-only and stays on loopback; remote access is not configured.
+
+Run deterministic checks without models or API keys:
+
+```sh
+python -m unittest discover -s tests -v
+node --check frontend/js/app.js
+```
+
+See [the architecture audit and roadmap](docs/ARCHITECTURE-REVIEW.md) for verified limits and decisions awaiting review. The older `system_validation.py` and `test_s4_models.py` are live diagnostics, not isolated tests.
