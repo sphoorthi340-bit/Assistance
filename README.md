@@ -217,3 +217,5 @@ node --check frontend/js/app.js
 See [the architecture audit and roadmap](docs/ARCHITECTURE-REVIEW.md) for verified limits and decisions awaiting review. The older `system_validation.py` and `test_s4_models.py` are live diagnostics, not isolated tests.
 
 The scheduled database job now uses SQLite’s backup API to include committed WAL data. Snapshots stay in the ignored local `backups/` directory and cover SQLite only, not Chroma or S4 JSON. Daily status derives overdue goals and habit statistics without marking active goals as a nonexistent `failed` status.
+
+Full Python 3.12 CPU installation and isolated CLI startup with local models absent were verified during stabilization; see the review for exact conditions. The application still needs actual local models for reasoning. For CPU-only setup with uv, use `uv pip install --torch-backend cpu -r requirements.txt` inside your venv. The default pip dependency resolution may select a different PyTorch build.
