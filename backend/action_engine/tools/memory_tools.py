@@ -6,18 +6,18 @@ Wraps memory extraction and management into Action Engine tools.
 """
 from backend.action_engine.tool_registry import registry, ToolDefinition, ToolParameter
 from backend.database import DatabaseManager
-from backend.llm import OllamaClient
 from configs.settings import get_settings
-from memory.extractor import MemoryExtractor
-from memory.manager import MemoryManager
-from memory.vector_store import VectorStore
 
 _memory_manager_instance = None
 
 
-def _get_memory_manager() -> MemoryManager:
+def _get_memory_manager():
     global _memory_manager_instance
     if _memory_manager_instance is None:
+        from backend.llm import OllamaClient
+        from memory.extractor import MemoryExtractor
+        from memory.manager import MemoryManager
+        from memory.vector_store import VectorStore
         settings = get_settings()
         db = DatabaseManager(settings=settings)
         vector_store = VectorStore(settings=settings)
