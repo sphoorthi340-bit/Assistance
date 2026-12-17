@@ -209,8 +209,11 @@ Open the existing dashboard at `http://127.0.0.1:8765/` after starting Jarvis. T
 Run deterministic checks without models or API keys:
 
 ```sh
+python -m pip install -r requirements-foundation.txt
 python -m unittest discover -s tests -v
 node --check frontend/js/app.js
 ```
 
 See [the architecture audit and roadmap](docs/ARCHITECTURE-REVIEW.md) for verified limits and decisions awaiting review. The older `system_validation.py` and `test_s4_models.py` are live diagnostics, not isolated tests.
+
+The scheduled database job now uses SQLite’s backup API to include committed WAL data. Snapshots stay in the ignored local `backups/` directory and cover SQLite only, not Chroma or S4 JSON. Daily status derives overdue goals and habit statistics without marking active goals as a nonexistent `failed` status.

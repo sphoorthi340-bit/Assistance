@@ -41,3 +41,7 @@ Baseline: main `6b55ca7`. Review reconstructed from source and current GitHub st
 ## Evidence limits
 
 The new deterministic tests exercise real local HTTP behavior with fixture managers. Full CLI boot, embeddings, local inference, paid providers, live research, end-to-end daily/weekly workflows and personal data recovery have not passed by implication. Run them separately in an isolated environment and record the exact outcome.
+
+## Additional scheduled-workflow verification
+
+The scheduler called missing `DatabaseManager.backup`, `execute_write`, and `AnalyticsManager.update_habit_streaks` methods. Its SQL also used `failed`, a status forbidden by the goal schema. This branch adds a real SQLite backup using the SQLite API, including committed WAL data, and changes daily status to the existing derived overdue/habit analytics. Tests verify snapshot integrity, independence from later writes and preservation of active overdue goals. Private snapshots are ignored by Git. This is not a cross-store backup; the separate unused `BackupManager` ZIP helper still has stale settings references and must not be treated as a recovery solution.
