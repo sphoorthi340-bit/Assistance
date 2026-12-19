@@ -4,6 +4,7 @@ Action Router
 
 Routes intents to execution or confirmation based on risk level.
 """
+import math
 from typing import Dict, Any, Tuple
 from backend.logger import get_logger
 from backend.action_engine.tool_registry import registry
@@ -29,10 +30,19 @@ class ActionRouter:
         - "blocked_by_safe_mode": Action was blocked because safe mode is on
         - "error": Something went wrong
         """
+        if not self._settings.action_engine.enabled:
+            return "error", "Action engine is disabled."
+        if not isinstance(intent_data, dict):
+            return "error", "Invalid intent payload."
         intent = intent_data.get("intent")
         parameters = intent_data.get("parameters", {})
-        confidence = intent_data.get("confidence", 1.0)
+        confidence = intent_data.get("confidence", 0.0)
+        if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                or not 0 <= confidence <= 1 or not math.isfinite(confidence)):
+            return "error", "Invalid action confidence."
         
+        if not isinstance(intent, str):
+            return "error", "Invalid action name."
         tool = registry.get_tool(intent)
         if not tool:
             return "error", f"Tool '{intent}' not found."
@@ -98,4 +108,6 @@ class ActionRouter:
             confidence=confidence,
             user_message=user_message
         )
+        if result.get("status") != "success":
+            return "error", result.get("message", "Action failed.")
         return "executed", result

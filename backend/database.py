@@ -246,6 +246,7 @@ class DatabaseManager:
         if settings is None:
             settings = get_settings()
 
+        self._settings = settings
         self._db_path = settings.resolve_path(settings.database.path)
         self._wal_mode = settings.database.wal_mode
         self._local = threading.local()
@@ -277,6 +278,23 @@ class DatabaseManager:
                 conn.execute("PRAGMA journal_mode = WAL")
             self._local.conn = conn
         return self._local.conn
+
+    def backup(self) -> str:
+        """Snapshot SQLite, including committed WAL data, without copying live files.
+
+        Backups contain private data and stay in the local ignored backups folder.
+        Vector indexes and S4 JSON are separate stores, not part of this snapshot.
+        """
+        directory = self._settings.resolve_path("backups")
+        directory.mkdir(parents=True, exist_ok=True)
+        destination = directory / f"jarvis_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}_{uuid4().hex[:8]}.db"
+        try:
+            with sqlite3.connect(destination) as snapshot:
+                self._connect().backup(snapshot)
+            return str(destination)
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
 
     def initialize(self) -> None:
         """Create tables and indexes if they don't exist, handle migrations."""

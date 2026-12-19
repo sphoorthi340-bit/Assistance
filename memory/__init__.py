@@ -1,14 +1,13 @@
-"""
-Jarvis V1 — Memory Package
-==============================
-Provides the complete memory subsystem:
-    - MemoryManager: orchestration layer (the primary interface)
-    - VectorStore: ChromaDB semantic search
-    - MemoryExtractor: heuristic + LLM-assisted fact extraction
-"""
-
-from memory.manager import MemoryManager
-from memory.vector_store import VectorStore
-from memory.extractor import MemoryExtractor
+"""Memory interfaces, loaded on demand so file-backed S4 memory needs no Chroma."""
+from importlib import import_module
 
 __all__ = ["MemoryManager", "VectorStore", "MemoryExtractor"]
+_MODULES = {"MemoryManager": "memory.manager", "VectorStore": "memory.vector_store", "MemoryExtractor": "memory.extractor"}
+
+
+def __getattr__(name):
+    if name not in _MODULES:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(_MODULES[name]), name)
+    globals()[name] = value
+    return value

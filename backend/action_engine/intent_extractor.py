@@ -8,7 +8,6 @@ Outputs JSON specifying which tool to call and with what parameters.
 import json
 from typing import Optional, Dict, Any, List
 from backend.logger import get_logger
-from backend.llm import OllamaClient
 from backend.action_engine.tool_registry import registry
 from configs.settings import get_settings
 
@@ -41,7 +40,10 @@ Do NOT explain your reasoning. Output raw JSON only.
 class IntentExtractor:
     def __init__(self, settings=None, llm=None):
         self._settings = settings or get_settings()
-        self._llm = llm or OllamaClient()
+        if llm is None:
+            from backend.llm import OllamaClient
+            llm = OllamaClient(settings=self._settings)
+        self._llm = llm
         
     def extract_intent(self, message: str) -> Optional[Dict[str, Any]]:
         """

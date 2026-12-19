@@ -279,8 +279,12 @@ class S4RoleManager:
 
     def _resolve_role_models(self) -> None:
         """Resolve configured model IDs to exact provider names at startup."""
+        models_by_provider = {
+            provider: self._provider_models(provider)
+            for provider in {role.provider for role in self._roles.values()}
+        }
         for role in self._roles.values():
-            available = self._provider_models(role.provider)
+            available = models_by_provider[role.provider]
             resolved = resolve_model_id(role.model_id, available)
             if resolved != role.model_id:
                 logger.info(
@@ -313,28 +317,19 @@ class S4RoleManager:
         role = self._roles.get(role_name)
         if not role:
             return False
-        try:
-            if role.provider == "ollama" and self._ollama:
-                h = self._ollama.check_health()
-                if h.get("status") != "healthy":
-                    return False
-                return resolve_model_id(role.model_id, h.get("available_models", [])) in h.get(
-                    "available_models", []
-                )
-            elif role.provider == "lm_studio" and self._lm_studio:
-                h = self._lm_studio.check_health()
-                if h.get("status") != "healthy":
-                    return False
-                return self._role_model_available(role)
-            return False
-        except Exception:
-            return False
+        return self._role_model_available(role)
 
     def health_report(self) -> dict:
         """Return availability status for all 5 roles."""
+        # One fresh provider snapshot per report, even when several roles share it.
+        # Do not persist this cache: loaded models can change between calls.
+        models_by_provider = {
+            provider: self._provider_models(provider)
+            for provider in {role.provider for role in self._roles.values()}
+        }
         return {
             name: {
-                "available": self.is_available(name),
+                "available": resolve_model_id(role.model_id, models_by_provider[role.provider]) in models_by_provider[role.provider],
                 "provider": role.provider,
                 "model_id": role.model_id,
                 "display_name": role.display_name,

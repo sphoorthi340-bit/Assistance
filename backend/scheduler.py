@@ -155,14 +155,12 @@ class JarvisScheduler:
     def _check_daily_status(self):
         logger.info("Running daily status check...")
         
-        # Mark overdue goals
-        self._db.execute_write(
-            "UPDATE goals SET status = 'failed' "
-            "WHERE status = 'active' AND deadline < date('now')"
-        )
-        
-        # Check habit streaks
-        self._analytics_manager.update_habit_streaks()
+        # Overdue is a derived condition, not a valid terminal goal status.
+        # Keep the owner's active goal intact and use the existing analytics API.
+        overdue = self._analytics_manager.get_overdue_goals()
+        habits = self._analytics_manager.get_all_habit_stats()
+        logger.info("Daily status: %d overdue goals, %d active habits", len(overdue), len(habits))
+        return {"overdue_goals": len(overdue), "active_habits": len(habits)}
 
     def _run_memory_maintenance(self):
         """Phase 3: Run decay rules and consolidation."""

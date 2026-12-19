@@ -121,11 +121,11 @@ class ProviderManager:
             )
 
         # Local-only mode: cloud providers are immediately disabled
-        if self._settings.mode.local_only_mode and provider_name in self.CLOUD_PROVIDERS:
+        if (self._settings.mode.local_only_mode or self._settings.mode.offline_mode) and provider_name in self.CLOUD_PROVIDERS:
             status = HealthStatus(
                 provider_name=provider_name,
                 status="disabled",
-                error="Local-only mode active",
+                error="Local-only or offline mode active",
                 last_check=datetime.now(timezone.utc).isoformat(),
             )
             self._health_cache[provider_name] = status
@@ -204,14 +204,14 @@ class ProviderManager:
     def check_all_health(self) -> dict[str, HealthStatus]:
         """Run health checks for all enabled providers."""
         results = {}
-        local_only = self._settings.mode.local_only_mode
+        local_only = self._settings.mode.local_only_mode or self._settings.mode.offline_mode
         for name in self.ALL_PROVIDERS:
             # In local-only mode, skip cloud providers entirely
             if local_only and name in self.CLOUD_PROVIDERS:
                 results[name] = HealthStatus(
                     provider_name=name,
                     status="disabled",
-                    error="Local-only mode active",
+                    error="Local-only or offline mode active",
                     last_check=datetime.now(timezone.utc).isoformat(),
                 )
                 self._health_cache[name] = results[name]
@@ -310,15 +310,11 @@ class ProviderManager:
             elif provider_name == "anthropic":
                 import anthropic
                 client = anthropic.Anthropic(api_key=api_key)
-                resp = client.messages.create(
-                    model=self._get_provider_config("anthropic").model or "claude-3-5-haiku-20241022",
-                    max_tokens=1,
-                    messages=[{"role": "user", "content": "hi"}],
-                )
+                models = client.models.list()
                 return HealthStatus(
                     provider_name="anthropic",
                     status="healthy",
-                    available_models=[resp.model] if resp.model else [],
+                    available_models=[m.id for m in models.data][:5],
                 )
 
         except ImportError as e:
@@ -360,7 +356,7 @@ class ProviderManager:
     def is_available(self, provider_name: str) -> bool:
         """Check if a provider is currently available for use."""
         # Local-only mode: cloud providers are never available
-        if self._settings.mode.local_only_mode and provider_name in self.CLOUD_PROVIDERS:
+        if (self._settings.mode.local_only_mode or self._settings.mode.offline_mode) and provider_name in self.CLOUD_PROVIDERS:
             return False
 
         # Check temporary disable
@@ -653,7 +649,7 @@ class ProviderManager:
         Returns:
             Dict mapping provider name to {'status': str, 'healthy': bool}.
         """
-        local_only = self._settings.mode.local_only_mode
+        local_only = self._settings.mode.local_only_mode or self._settings.mode.offline_mode
         summary: dict[str, dict] = {}
 
         for name in self.ALL_PROVIDERS:

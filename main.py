@@ -387,7 +387,7 @@ def initialize_system():
             ms_roadmap=ms_roadmap,
             focus_guard=focus_guard
         )
-        console.print(" [green]✓[/green] [dim](Port 8080)[/dim]")
+        console.print(" [green]✓[/green] [dim](http://127.0.0.1:8765)[/dim]")
         
     except Exception as e:
         console.print(f" [red]✗[/red] {e}")
@@ -1803,7 +1803,8 @@ def chat_loop(systems: dict):
                             confidence=1.0,
                             user_message="[Undo Command]"
                         )
-                        console.print(f"  [green]✓ {res['message']}[/green]\n")
+                        color = "green" if res.get("status") == "success" else "red"
+                        console.print(f"  [{color}]{res['message']}[/{color}]\n")
 
                 elif command in ("/health", "/system_status"):
                     console.print("\n  [cyan]System Health:[/cyan]")
@@ -1942,10 +1943,12 @@ def chat_loop(systems: dict):
                                 intent=intent_data["intent"],
                                 parameters=intent_data["parameters"],
                                 confidence=intent_data["confidence"],
-                                user_message=user_input
+                                user_message=user_input,
+                                confirmed=True,
                             )
-                            console.print(f"  [green]✓ {exec_result['message']}[/green]\n")
-                            action_executed = True
+                            color = "green" if exec_result.get("status") == "success" else "red"
+                            console.print(f"  [{color}]{exec_result['message']}[/{color}]\n")
+                            action_executed = exec_result.get("status") == "success"
                         else:
                             console.print("  [yellow]Action cancelled.[/yellow]\n")
                             
@@ -1958,10 +1961,12 @@ def chat_loop(systems: dict):
                                 intent=intent_data["intent"],
                                 parameters=intent_data["parameters"],
                                 confidence=intent_data["confidence"],
-                                user_message=user_input
+                                user_message=user_input,
+                                confirmed=True,
                             )
-                            console.print(f"  [green]✓ {exec_result['message']}[/green]\n")
-                            action_executed = True
+                            color = "green" if exec_result.get("status") == "success" else "red"
+                            console.print(f"  [{color}]{exec_result['message']}[/{color}]\n")
+                            action_executed = exec_result.get("status") == "success"
                         else:
                             console.print("  [yellow]Action cancelled.[/yellow]\n")
                             

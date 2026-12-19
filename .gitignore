@@ -45,4 +45,6 @@ benchmark_lm.py
 diagnose_gemini.py
 test_gemini.py
 test_input.txt
-test_phase3.py  
+test_phase3.py
+# Local private snapshots
+backups/

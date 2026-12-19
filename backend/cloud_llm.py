@@ -78,8 +78,11 @@ class CloudLLM:
         Will try the preferred provider, falling back to others if needed.
         Handles caching, budget checks, and compression automatically.
         """
+        if self._settings.mode.local_only_mode or self._settings.mode.offline_mode:
+            logger.info("Cloud completion disabled by local/offline policy")
+            return None
         messages = messages or []
-        
+
         # 1. Generate query hash for caching
         # We hash the string representation of all messages + prompt
         query_text = json.dumps(messages) + prompt
@@ -94,6 +97,7 @@ class CloudLLM:
                     content=cached_resp["response_text"],
                     provider=cached_resp["provider"],
                     model=cached_resp["model"],
+                    total_duration_ms=0,
                     cached=True
                 )
 
@@ -114,20 +118,6 @@ class CloudLLM:
             if p != prefer:
                 candidates.append(p)
 
-        # ── TEMPORARY DEBUG LOGGING (Gemini quota diagnosis) ──────────
-        logger.warning(
-            "[CLOUD-DEBUG] complete() called: prefer=%s | candidates=%s | "
-            "prompt_len=%d | num_messages=%d",
-            prefer, candidates, len(prompt), len(messages)
-        )
-        for _cand in candidates:
-            _avail = self._pm.is_available(_cand)
-            _budget_ok = self._enforce_budget(_cand) if _avail else "N/A"
-            logger.warning(
-                "[CLOUD-DEBUG]   candidate=%s | is_available=%s | budget_ok=%s",
-                _cand, _avail, _budget_ok
-            )
-        # ── END DEBUG ─────────────────────────────────────────────────
 
         start_time = time.time()
         response = None
@@ -327,33 +317,6 @@ class CloudLLM:
         if not api_key:
             raise ValueError("GOOGLE_API_KEY not set")
 
-        # ── TEMPORARY DEBUG LOGGING (Gemini quota diagnosis) ──────────
-        _key_fingerprint = api_key[-6:] if api_key else "NONE"
-        _prompt_len = len(prompt)
-        _total_msg_chars = sum(len(m.get("content", "")) for m in messages) + _prompt_len
-        _est_tokens = _total_msg_chars // 4
-        logger.warning(
-            "[GEMINI-DEBUG] provider=gemini | model=%s | prompt_chars=%d | "
-            "total_chars=%d | est_tokens=%d | num_messages=%d | "
-            "api_key_fingerprint=...%s | max_tokens=%d | temperature=%.2f",
-            model, _prompt_len, _total_msg_chars, _est_tokens,
-            len(messages), _key_fingerprint, max_tokens, temperature
-        )
-        logger.warning(
-            "[GEMINI-DEBUG] prompt_preview: %.200s",
-            prompt[:200]
-        )
-        logger.warning(
-            "[GEMINI-DEBUG] message_roles: %s",
-            [m.get("role") for m in messages]
-        )
-        # Check if key matches the one in test_gemini.py (last 6 chars: "T5l0JA")
-        logger.warning(
-            "[GEMINI-DEBUG] API key match check: loaded_key[-6:]='%s' | "
-            "expected(test_gemini.py)='T5l0JA' | match=%s",
-            _key_fingerprint, _key_fingerprint == "T5l0JA"
-        )
-        # ── END DEBUG ─────────────────────────────────────────────────
 
         genai.configure(api_key=api_key)
         genai_model = genai.GenerativeModel(model)

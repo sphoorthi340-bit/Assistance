@@ -1,6 +1,6 @@
 // JARVIS System 4 - Dashboard Logic
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE = '/api';
 
 // Format time
 function updateClock() {
@@ -57,15 +57,18 @@ function updateAcademic(data) {
 
     // Upcoming exams list
     const examsList = document.getElementById('upcoming-exams-list');
+    examsList.replaceChildren();
     if (data.alerts && data.alerts.length > 0) {
-        examsList.innerHTML = '';
         data.alerts.forEach(exam => {
             const el = document.createElement('div');
             el.className = 'exam-item';
-            el.innerHTML = `
-                <span class="exam-subject">${exam.subject}</span>
-                <span class="exam-days">${exam.days_left} days</span>
-            `;
+            const subject = document.createElement('span');
+            subject.className = 'exam-subject';
+            subject.textContent = exam.subject;
+            const days = document.createElement('span');
+            days.className = 'exam-days';
+            days.textContent = `${exam.days_left} days`;
+            el.append(subject, days);
             examsList.appendChild(el);
         });
     }
@@ -86,15 +89,16 @@ function updateRoadmap(data) {
         const list = document.getElementById('pending-milestones');
         const pending = data.phase_progress[phase].pending_milestones || [];
         
+        list.replaceChildren();
         if (pending.length > 0) {
-            list.innerHTML = '';
             pending.slice(0, 3).forEach(m => {
                 const el = document.createElement('div');
                 el.className = 'milestone-item';
-                el.innerHTML = `
-                    <i class="fa-regular fa-circle"></i>
-                    <span>${m.description}</span>
-                `;
+                const icon = document.createElement('i');
+                icon.className = 'fa-regular fa-circle';
+                const description = document.createElement('span');
+                description.textContent = m.description;
+                el.append(icon, description);
                 list.appendChild(el);
             });
         } else {
